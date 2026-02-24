@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Incremental Trillion Game</title>
+
+<style>
+  body {
+    background: #111;
+    color: #eee;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding-top: 30px;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  /* SETTINGS BUTTON */
+  #settings-btn {
+    position: fixed;
+    top: 15px;
+    right: 15px;
+    background: #444;
+    color: white;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: none;
+    z-index: 20;
+  }
+
+  /* SETTINGS PANEL */
+  #settings-panel {
+    position: fixed;
+    top: 60px;
+    right: 15px;
+    width: 220px;
+    background: #222;
+    border: 2px solid #555;
+    padding: 15px;
+    border-radius: 10px;
+    display: none;
+    text-align: left;
+    z-index: 20;
+  }
+
+  #settings-panel label {
+    display: block;
+    margin: 8px 0;
+    cursor: pointer;
+  }
+
+  #counter {
+    font-size: 2rem;
+    margin-bottom: 10px;
+    position: relative;
+  }
+
+  #stats {
+    font-size: 1rem;
+    margin-bottom: 15px;
+    color: #ccc;
+  }
+
+  #stage-label {
+    font-size: 0.9rem;
+    margin-bottom: 5px;
+    color: #aaa;
+  }
+
+  #progress-container {
+    width: 80%;
+    height: 25px;
+    background: #333;
+    border-radius: 12px;
+    margin: 0 auto 25px;
+    overflow: hidden;
+  }
+
+  #progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #4caf50, #00e676);
+    transition: width 0.02s linear;
+  }
+
+  button {
+    padding: 12px 25px;
+    margin: 8px;
+    font-size: 1.05rem;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.15s;
+    position: relative;
+  }
+
+  #click-btn {
+    background: #4caf50;
+    color: white;
+  }
+
+  #click-btn:active {
+    transform: scale(0.97);
+  }
+
+  .upgrade {
+    background: #333;
+    color: #fff;
+    width: 260px;
+  }
+
+  /* TOOLTIP */
+  .tooltip {
+    display: none;
+    position: absolute;
+    top: -10px;
+    left: 270px;
+    width: 260px;
+    background: #222;
+    border: 2px solid #555;
+    padding: 10px;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 0.9rem;
+    z-index: 20;
+  }
+
+  .upgrade:hover .tooltip {
+    display: block;
+  }
+
+  /* PRESTIGE BUTTONS */
+  #prestige-btn {
+    background: #ff4081;
+    color: #fff;
+    position: fixed;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: none;
+    z-index: 10;
+  }
+
+  /* NEW Z PRESTIGE BUTTON */
+  #z-btn {
+    background: #7e57c2;
+    color: white;
+    position: fixed;
+    left: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: none;
+    z-index: 10;
+  }
+
+  h2 {
+    margin-top: 25px;
+  }
+
+  #win {
+    display: none;
+    font-size: 3rem;
+    margin-top: 40px;
+    color: gold;
+    font-weight: bold;
+  }
+
+  /* FLOATING TEXT */
+  .float-text {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 18px;
+    opacity: 1;
+    pointer-events: none;
+    animation: floatUp 1s ease-out forwards;
+    z-index: 30;
+  }
+
+  @keyframes floatUp {
+    0% { transform: translate(-50%, 0); opacity: 1; }
+    100% { transform: translate(-50%, -40px); opacity: 0; }
+  }
+</style>
+</head>
+
+<body>
+
+<button id="settings-btn">⚙️ Settings</button>
+
+<div id="settings-panel">
+  <label><input type="checkbox" id="toggle-boost" checked> Show Boost Expression</label>
+  <label><input type="checkbox" id="toggle-stats" checked> Show CPC/CPS</label>
+  <label><input type="checkbox" id="toggle-stage" checked> Show Stage Labels</label>
+  <label><input type="checkbox" id="toggle-bar" checked> Show Progress Bar</label>
+  <label><input type="checkbox" id="toggle-light"> Light Mode</label>
+</div>
+
+<h1>Incremental Trillion</h1>
+
+<div id="counter">0 / 1.00T</div>
+<div id="stats"></div>
+<div id="stage-label"></div>
+
+<div id="progress-container">
+  <div id="progress-bar"></div>
+</div>
+
+<button id="click-btn">Click</button>
+
+<!-- Prestige b -->
+<button id="prestige-btn">Prestige (Gain 0)</button>
+
+<!-- Prestige z -->
+<button id="z-btn">Prestige Z (Gain 0)</button>
+
+<h2>Click Upgrades (CPC)</h2>
+
+<button class="upgrade" id="cpc1">
+  <span class="label">+1 CPC (Cost: 50)</span>
+  <div class="tooltip" id="tip-cpc1"></div>
+</button>
+
+<button class="upgrade" id="cpc5" style="display:none;">
+  <span class="label">+5 CPC (Cost: 200)</span>
+  <div class="tooltip" id="tip-cpc5"></div>
+</button>
+
+<button class="upgrade" id="cpc20" style="display:none;">
+  <span class="label">+20 CPC (Cost: 1000)</span>
+  <div class="tooltip" id="tip-cpc20"></div>
+</button>
+
+<h2>Auto Upgrades (CPS)</h2>
+
+<button class="upgrade" id="cps1">
+  <span class="label">+1 CPS (Cost: 100)</span>
+  <div class="tooltip" id="tip-cps1"></div>
+</button>
+
+<button class="upgrade" id="cps5" style="display:none;">
+  <span class="label">+5 CPS (Cost: 500)</span>
+  <div class="tooltip" id="tip-cps5"></div>
+</button>
+
+<button class="upgrade" id="cps20" style="display:none;">
+  <span class="label">+20 CPS (Cost: 2500)</span>
+  <div class="tooltip" id="tip-cps20"></div>
+</button>
+
+<h2>Boost Upgrades</h2>
+
+<button class="upgrade" id="mult">
+  <span class="label">x2 Global Multiplier (Cost: 5000)</span>
+  <div class="tooltip" id="tip-mult"></div>
+</button>
+
+<button class="upgrade" id="boost">
+  <span class="label">+10% Points Boost (Cost: 3000)</span>
+  <div class="tooltip" id="tip-boost"></div>
+</button>
+
+<button class="upgrade" id="upgboost">
+  <span class="label">x2 Upgrade Power (Cost: 8000)</span>
+  <div class="tooltip" id="tip-upgboost"></div>
+</button>
+
+<button class="upgrade" id="selfboost">
+  <span class="label">+5% Self‑Boost (Cost: 6000)</span>
+  <div class="tooltip" id="tip-selfboost"></div>
+</button>
+
+<div id="win">YOU WIN!</div>
+
+<script>
+/* ============================================================
+   CORE GAME VARIABLES
+============================================================ */
+
+let count = 0;
+
+// NEW MAX VALUE — UP TO DECILLION
+const MAX = 1e33; // 1 decillion
+
+// Prestige b (first layer)
+let prestigePoints = 0;
+
+// Prestige z (second layer)
+let zPoints = 0;
+
+// Unlock threshold for z
+const Z_UNLOCK = 1e24; // 1 septillion
+
+// Stage thresholds updated for decillion scaling
+const STAGES = [
+  { max: 1e6, label: "Stage 1: 0 → 1.00M" },
+  { max: 1e9, label: "Stage 2: 1.00M → 1.00B" },
+  { max: 1e12, label: "Stage 3: 1.00B → 1.00T" },
+  { max: 1e18, label: "Stage 4: 1.00T → 1.00Qd" },
+  { max: 1e24, label: "Stage 5: 1.00Qd → 1.00Sx" },
+  { max: 1e33, label: "Stage 6: 1.00Sx → 1.00Dc" }
+];
+
+// Base stats
+let baseCPC = 1;
+let baseCPS = 0;
+
+// Boost systems
+let globalMult = 1;
+let boostPercent = 0;
+let upgradePower = 1;
+let selfBoost = 0;
+
+// Upgrade costs
+let costs = {
+  cpc1: 50, cpc5: 200, cpc20: 1000,
+  cps1: 100, cps5: 500, cps20: 2500,
+  mult: 5000, boost: 3000, upgboost: 8000, selfboost: 6000
+};
+
+// Upgrade unlock tracking
+let upgradeBuys = {
+  cpc1: 0, cpc5: 0, cpc20: 0,
+  cps1: 0, cps5: 0, cps20: 0
+};
+
+/* ============================================================
+   DOM ELEMENTS
+============================================================ */
+
+const counterEl = document.getElementById("counter");
+const statsEl = document.getElementById("stats");
+const stageLabelEl = document.getElementById("stage-label");
+const progressBar = document.getElementById("progress-bar");
+const prestigeBtn = document.getElementById("prestige-btn");
+const zBtn = document.getElementById("z-btn");
+
+const settingsBtn = document.getElementById("settings-btn");
+const settingsPanel = document.getElementById("settings-panel");
+
+const toggleBoost = document.getElementById("toggle-boost");
+const toggleStats = document.getElementById("toggle-stats");
+const toggleStage = document.getElementById("toggle-stage");
+const toggleBar = document.getElementById("toggle-bar");
+const toggleLight = document.getElementById("toggle-light");
+
+/* ============================================================
+   SETTINGS MENU
+============================================================ */
+
+settingsBtn.onclick = () => {
+  settingsPanel.style.display =
+    settingsPanel.style.display === "block" ? "none" : "block";
+};
+
+toggleLight.onchange = () => {
+  if (toggleLight.checked) {
+    document.body.style.background = "#eee";
+    document.body.style.color = "#111";
+  } else {
+    document.body.style.background = "#111";
+    document.body.style.color = "#eee";
+  }
+};
+
+/* ============================================================
+   NUMBER FORMATTER
+============================================================ */
+
+function formatNumber(n) {
+  if (n < 1000) return n.toFixed(2);
+
+  const suffixes = [
+    "K","M","B","T","Qa","Qi","Sx","Sp","Oc","No",
+    "Dc","UDc","DDc","TDc","QaDc","QiDc","SxDc","SpDc","OcDc","NoDc"
+  ];
+
+  const tier = Math.floor(Math.log10(n) / 3);
+  const suffix = suffixes[tier - 1] || "";
+  const scale = Math.pow(10, tier * 3);
+
+  return (n / scale).toFixed(2) + suffix;
+}
+
+/* ============================================================
+   BOOST SYSTEMS
+============================================================ */
+
+function selfBoostMultiplier() {
+  return 1 + (count * selfBoost / 100000);
+}
+
+/* ------------------ Prestige b (first layer) ------------------ */
+
+function prestigeGainAvailable() {
+  const b = prestigePoints;
+  const difficulty = 100_000_000 * (1 + Math.pow(b, 0.65));
+  return Math.floor(count / difficulty);
+}
+
+function prestigeBoost() {
+  if (prestigePoints === 0) return 1;
+
+  const p = Math.max(1, count);
+  const b = prestigePoints;
+
+  const exp = b / 2000 + 1;
+  return Math.pow(p, exp);
+}
+
+/* ------------------ Prestige z (second layer) ------------------ */
+
+function zGainAvailable() {
+  if (count < Z_UNLOCK) return 0;
+
+  const z = zPoints;
+  const difficulty = 1e24 * (1 + Math.pow(z, 0.75));
+
+  return Math.floor(count / difficulty);
+}
+
+function zBoost() {
+  if (zPoints === 0) return 1;
+
+  const p = Math.max(1, count);
+  const z = zPoints;
+
+  return 1 + Math.pow(Math.log10(p + 10), (z / 5 + 1));
+}
+
+/* ------------------ Combined Boost ------------------ */
+
+function totalBoost() {
+  return prestigeBoost() * zBoost();
+}
+
+/* ============================================================
+   CPC / CPS CALCULATION
+============================================================ */
+
+function totalCPCBase() {
+  return baseCPC * globalMult * (1 + boostPercent) * selfBoostMultiplier();
+}
+
+function totalCPSBase() {
+  return baseCPS * globalMult * (1 + boostPercent) * selfBoostMultiplier();
+}
+
+function totalCPC() {
+  return totalCPCBase() * totalBoost();
+}
+
+function totalCPS() {
+  return totalCPSBase() * totalBoost();
+}
+
+/* ============================================================
+   STATS DISPLAY
+============================================================ */
+
+function updateStats() {
+  const cpc = totalCPC();
+  const cps = totalCPS();
+
+  let text = "";
+
+  if (toggleStats.checked) {
+    text += `CPC: ${cpc.toFixed(2)} | CPS: ${cps.toFixed(2)} | `;
+  }
+
+  text += `b: ${prestigePoints} | z: ${zPoints}`;
+
+  if (toggleBoost.checked) {
+    text += ` (Boost: bBoost × zBoost)`;
+  }
+
+  statsEl.innerHTML = text;
+}
+
+/* ============================================================
+   PROGRESS BAR + STAGES
+============================================================ */
+
+function updateProgressBar() {
+  if (!toggleBar.checked) {
+    progressBar.style.width = "0%";
+    return;
+  }
+
+  let stageIndex = 0;
+  for (let i = 0; i < STAGES.length; i++) {
+    if (count <= STAGES[i].max) {
+      stageIndex = i;
+      break;
+    }
+  }
+
+  const stage = STAGES[stageIndex];
+  let prevMax = stageIndex === 0 ? 0 : STAGES[stageIndex - 1].max;
+  let range = stage.max - prevMax;
+  let within = Math.max(0, Math.min(count - prevMax, range));
+  let pct = (within / range) * 100;
+
+  progressBar.style.width = pct + "%";
+  stageLabelEl.textContent = toggleStage.checked ? stage.label : "";
+}
+
+/* ============================================================
+   PRESTIGE BUTTON UPDATES
+============================================================ */
+
+function updatePrestigeButtons() {
+  const bGain = prestigeGainAvailable();
+  prestigeBtn.style.display = bGain > 0 ? "inline-block" : "none";
+  prestigeBtn.textContent = `Prestige (Gain ${bGain})`;
+
+  const zGain = zGainAvailable();
+  zBtn.style.display = zGain > 0 ? "inline-block" : "none";
+  zBtn.textContent = `Prestige Z (Gain ${zGain})`;
+}
+
+/* ============================================================
+   MAIN UPDATE LOOP (UI ONLY)
+============================================================ */
+
+function update() {
+  counterEl.textContent = formatNumber(count) + " / " + formatNumber(MAX);
+
+  updateProgressBar();
+  updatePrestigeButtons();
+  updateStats();
+}
+
+/* ============================================================
+   FLOATING +X TEXT (NEAR COUNTER)
+============================================================ */
+
+function spawnFloatText(amount, type) {
+  const counterRect = counterEl.getBoundingClientRect();
+
+  const span = document.createElement("div");
+  span.className = "float-text";
+  span.textContent = `+${formatNumber(amount)}`;
+
+  // Color by source
+  if (type === "CPC") span.style.color = "#4caf50"; // green
+  if (type === "CPS") span.style.color = "#42a5f5"; // blue
+
+  // Position near counter
+  span.style.top = (counterRect.top + window.scrollY - 10) + "px";
+  span.style.left = (counterRect.left + window.scrollX + counterRect.width / 2) + "px";
+
+  document.body.appendChild(span);
+
+  setTimeout(() => {
+    span.remove();
+  }, 1000);
+}
+
+/* ============================================================
+   TOOLTIP SYSTEM
+============================================================ */
+
+function updateTooltip(id, name, amount, type) {
+  const realGain =
+    amount * upgradePower * globalMult * (1 + boostPercent) * selfBoostMultiplier();
+
+  const tip = document.getElementById(id);
+  tip.innerHTML = `
+    <b>${name}</b><br>
+    Real Gain: ${realGain.toFixed(2)} ${type}<br><br>
+    Formula:<br>
+    amount × upgradePower × globalMult × (1 + boost%) × selfBoost
+  `;
+}
+
+function refreshAllTooltips() {
+  updateTooltip("tip-cpc1", "+1 CPC", 1, "CPC");
+  updateTooltip("tip-cpc5", "+5 CPC", 5, "CPC");
+  updateTooltip("tip-cpc20", "+20 CPC", 20, "CPC");
+
+  updateTooltip("tip-cps1", "+1 CPS", 1, "CPS");
+  updateTooltip("tip-cps5", "+5 CPS", 5, "CPS");
+  updateTooltip("tip-cps20", "+20 CPS", 20, "CPS");
+
+  document.getElementById("tip-mult").innerHTML =
+    `<b>x2 Global Multiplier</b><br>Multiplies all CPC/CPS<br><br>Formula:<br>globalMult × 2`;
+
+  document.getElementById("tip-boost").innerHTML =
+    `<b>+10% Points Boost</b><br>Increases CPC/CPS by 10%<br><br>Formula:<br>boostPercent + 0.10`;
+
+  document.getElementById("tip-upgboost").innerHTML =
+    `<b>x2 Upgrade Power</b><br>Doubles CPC/CPS upgrade strength<br><br>Formula:<br>upgradePower × 2`;
+
+  document.getElementById("tip-selfboost").innerHTML =
+    `<b>+5% Self‑Boost</b><br>Boost scales with points<br><br>Formula:<br>selfBoost + 0.05`;
+}
+
+/* ============================================================
+   UPGRADE LABEL REFRESH
+============================================================ */
+
+function refreshUpgradeButtons() {
+  document.querySelector("#cpc1 .label").textContent =
+    `+1 CPC (Cost: ${formatNumber(costs.cpc1)})`;
+  document.querySelector("#cpc5 .label").textContent =
+    `+5 CPC (Cost: ${formatNumber(costs.cpc5)})`;
+  document.querySelector("#cpc20 .label").textContent =
+    `+20 CPC (Cost: ${formatNumber(costs.cpc20)})`;
+
+  document.querySelector("#cps1 .label").textContent =
+    `+1 CPS (Cost: ${formatNumber(costs.cps1)})`;
+  document.querySelector("#cps5 .label").textContent =
+    `+5 CPS (Cost: ${formatNumber(costs.cps5)})`;
+  document.querySelector("#cps20 .label").textContent =
+    `+20 CPS (Cost: ${formatNumber(costs.cps20)})`;
+}
+
+/* ============================================================
+   CLICK HANDLER (CPC)
+============================================================ */
+
+document.getElementById("click-btn").onclick = () => {
+  if (count < MAX) {
+    const gain = totalCPC();
+    count += gain;
+    if (count > MAX) count = MAX;
+    spawnFloatText(gain, "CPC");
+  }
+};
+
+/* ============================================================
+   UPGRADE PURCHASE LOGIC
+============================================================ */
+
+function checkUnlocks() {
+  if (upgradeBuys.cpc1 >= 25) document.getElementById("cpc5").style.display = "inline-block";
+  if (upgradeBuys.cpc5 >= 25) document.getElementById("cpc20").style.display = "inline-block";
+  if (upgradeBuys.cps1 >= 25) document.getElementById("cps5").style.display = "inline-block";
+  if (upgradeBuys.cps5 >= 25) document.getElementById("cps20").style.display = "inline-block";
+}
+
+function buyUpgrade(key, amount) {
+  if (count >= costs[key]) {
+    count -= costs[key];
+
+    if (key.startsWith("cpc")) baseCPC += amount * upgradePower;
+    if (key.startsWith("cps")) baseCPS += amount * upgradePower;
+
+    upgradeBuys[key]++;
+    costs[key] = Math.floor(costs[key] * 1.7);
+
+    checkUnlocks();
+    refreshUpgradeButtons();
+  }
+}
+
+/* CPC upgrades */
+document.getElementById("cpc1").onclick = () => buyUpgrade("cpc1", 1);
+document.getElementById("cpc5").onclick = () => buyUpgrade("cpc5", 5);
+document.getElementById("cpc20").onclick = () => buyUpgrade("cpc20", 20);
+
+/* CPS upgrades */
+document.getElementById("cps1").onclick = () => buyUpgrade("cps1", 1);
+document.getElementById("cps5").onclick = () => buyUpgrade("cps5", 5);
+document.getElementById("cps20").onclick = () => buyUpgrade("cps20", 20);
+
+/* Boost upgrades */
+document.getElementById("mult").onclick = () => {
+  if (count >= costs.mult) {
+    count -= costs.mult;
+    globalMult *= 2;
+    costs.mult = Math.floor(costs.mult * 3);
+    document.querySelector("#mult .label").textContent =
+      `x2 Global Multiplier (Cost: ${formatNumber(costs.mult)})`;
+  }
+};
+
+document.getElementById("boost").onclick = () => {
+  if (count >= costs.boost) {
+    count -= costs.boost;
+    boostPercent += 0.10;
+    costs.boost = Math.floor(costs.boost * 2.5);
+    document.querySelector("#boost .label").textContent =
+      `+10% Points Boost (Cost: ${formatNumber(costs.boost)})`;
+  }
+};
+
+document.getElementById("upgboost").onclick = () => {
+  if (count >= costs.upgboost) {
+    count -= costs.upgboost;
+    upgradePower *= 2;
+    costs.upgboost = Math.floor(costs.upgboost * 3);
+    document.querySelector("#upgboost .label").textContent =
+      `x2 Upgrade Power (Cost: ${formatNumber(costs.upgboost)})`;
+  }
+};
+
+document.getElementById("selfboost").onclick = () => {
+  if (count >= costs.selfboost) {
+    count -= costs.selfboost;
+    selfBoost += 0.05;
+    costs.selfboost = Math.floor(costs.selfboost * 2.5);
+    document.querySelector("#selfboost .label").textContent =
+      `+5% Self‑Boost (Cost: ${formatNumber(costs.selfboost)})`;
+  }
+};
+
+/* ============================================================
+   PRESTIGE b RESET
+============================================================ */
+
+prestigeBtn.onclick = () => {
+  const gain = prestigeGainAvailable();
+  if (gain > 0) {
+    prestigePoints += gain;
+
+    // Reset everything except b and z
+    count = 0;
+    baseCPC = 1;
+    baseCPS = 0;
+    globalMult = 1;
+    boostPercent = 0;
+    upgradePower = 1;
+    selfBoost = 0;
+
+    costs = {
+      cpc1: 50, cpc5: 200, cpc20: 1000,
+      cps1: 100, cps5: 500, cps20: 2500,
+      mult: 5000, boost: 3000, upgboost: 8000, selfboost: 6000
+    };
+
+    upgradeBuys = {
+      cpc1: 0, cpc5: 0, cpc20: 0,
+      cps1: 0, cps5: 0, cps20: 0
+    };
+
+    document.getElementById("cpc5").style.display = "none";
+    document.getElementById("cpc20").style.display = "none";
+    document.getElementById("cps5").style.display = "none";
+    document.getElementById("cps20").style.display = "none";
+
+    refreshUpgradeButtons();
+    refreshAllTooltips();
+  }
+};
+
+/* ============================================================
+   PRESTIGE z RESET
+============================================================ */
+
+zBtn.onclick = () => {
+  const gain = zGainAvailable();
+  if (gain > 0) {
+    zPoints += gain;
+
+    // FULL RESET (including b)
+    count = 0;
+    prestigePoints = 0;
+
+    baseCPC = 1;
+    baseCPS = 0;
+    globalMult = 1;
+    boostPercent = 0;
+    upgradePower = 1;
+    selfBoost = 0;
+
+    costs = {
+      cpc1: 50, cpc5: 200, cpc20: 1000,
+      cps1: 100, cps5: 500, cps20: 2500,
+      mult: 5000, boost: 3000, upgboost: 8000, selfboost: 6000
+    };
+
+    upgradeBuys = {
+      cpc1: 0, cpc5: 0, cpc20: 0,
+      cps1: 0, cps5: 0, cps20: 0
+    };
+
+    document.getElementById("cpc5").style.display = "none";
+    document.getElementById("cpc20").style.display = "none";
+    document.getElementById("cps5").style.display = "none";
+    document.getElementById("cps20").style.display = "none";
+
+    refreshUpgradeButtons();
+    refreshAllTooltips();
+  }
+};
+
+/* ============================================================
+   CHUNKY CPS ENGINE (10 TICKS/SEC)
+============================================================ */
+
+setInterval(() => {
+  if (count < MAX) {
+    const gain = totalCPS() / 10; // 10 ticks per second
+    count += gain;
+    if (count > MAX) count = MAX;
+
+    if (gain > 0) {
+      spawnFloatText(gain, "CPS");
+    }
+  }
+}, 100);
+
+/* ============================================================
+   MAIN LOOP (60 FPS)
+============================================================ */
+
+setInterval(() => {
+  update();
+  refreshAllTooltips();
+}, 16);
+
+/* Initial setup */
+refreshUpgradeButtons();
+refreshAllTooltips();
+update();
+</script>
+</body>
+</html>
